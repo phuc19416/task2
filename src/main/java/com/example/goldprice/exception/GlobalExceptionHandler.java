@@ -1,11 +1,13 @@
 package com.example.goldprice.exception;
 
+import com.example.goldprice.config.AppTimeProperties;
 import com.example.goldprice.dto.ErrorResponse;
 import jakarta.validation.ConstraintViolationException;
-import java.time.LocalDateTime;
+import java.time.Clock;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.BindException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -16,9 +18,12 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    @ExceptionHandler(GoldPriceNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleNotFound(GoldPriceNotFoundException exception) {
-        return errorResponse(HttpStatus.NOT_FOUND, exception.getMessage());
+    private final Clock clock;
+    private final AppTimeProperties appTimeProperties;
+
+    public GlobalExceptionHandler(Clock clock, AppTimeProperties appTimeProperties) {
+        this.clock = clock;
+        this.appTimeProperties = appTimeProperties;
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
@@ -55,20 +60,27 @@ public class GlobalExceptionHandler {
         return errorResponse(HttpStatus.BAD_REQUEST, defaultValidationMessage(message));
     }
 
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErrorResponse> handleArgumentNotValid(
-            MethodArgumentNotValidException exception) {
-        String message = exception.getBindingResult().getAllErrors().stream()
-                .map(error -> error.getDefaultMessage())
-                .collect(Collectors.joining("; "));
+    @ExceptionHandler({MethodArgumentNotValidException.class, BindException.class})
+    public ResponseEntity<ErrorResponse> handleBinding(Exception exception) {
+        String message;
+        if (exception instanceof MethodArgumentNotValidException methodArgumentNotValidException) {
+            message = methodArgumentNotValidException.getBindingResult().getAllErrors().stream()
+                    .map(error -> error.getDefaultMessage())
+                    .collect(Collectors.joining("; "));
+        } else {
+            BindException bindException = (BindException) exception;
+            message = bindException.getAllErrors().stream()
+                    .map(error -> error.getDefaultMessage())
+                    .collect(Collectors.joining("; "));
+        }
         return errorResponse(HttpStatus.BAD_REQUEST, defaultValidationMessage(message));
     }
 
     private ResponseEntity<ErrorResponse> errorResponse(HttpStatus status, String message) {
         ErrorResponse response = new ErrorResponse(
-                status == HttpStatus.BAD_REQUEST ? "BAD_REQUEST" : "NOT_FOUND",
+                status == HttpStatus.BAD_REQUEST ? "BAD_REQUEST" : status.name(),
                 message,
-                LocalDateTime.now());
+                clock.instant().atZone(appTimeProperties.zoneId()).toOffsetDateTime());
         return ResponseEntity.status(status).body(response);
     }
 

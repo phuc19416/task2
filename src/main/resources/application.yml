@@ -1,0 +1,25 @@
+spring:
+  application:
+    name: purchase-analytics-service
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: purchase-analytics-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+
+app:
+  timezone: Asia/Ho_Chi_Minh
+  retention:
+    mode: DAY
+    test-block-minutes: 5
+    cleanup-interval-ms: 60000
+  rocksdb:
+    path: ./data/purchase-analytics-rocksdb
+  fake-data:
+    event-count: 20
+    interval-ms: 1000
